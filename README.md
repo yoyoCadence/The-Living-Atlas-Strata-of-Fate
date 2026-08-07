@@ -2,6 +2,21 @@
 
 Languages: 繁體中文 | [简体中文](README.zh-CN.md) | [English](README.en.md) | [日本語](README.ja.md)
 
+## 畫面
+
+> 實機截圖，`npm run dev` 後拍攝。
+
+![世界](docs/screenshots/world.png)
+
+程序生成的開放世界與「地圖修復者」。下排是尚未解鎖的能力槽（顯示為 ???），
+要靠掃描與推論才會逐一揭露。
+
+![活地圖](docs/screenshots/living-map.png)
+
+活地圖（M）：地形 / 水文 / 生態 / 文明 / 異常 / 記憶 / 推論 / 命運八個資訊層各自獨立累積揭露度，
+截圖中是剛進入世界的狀態——地形 1%，其餘全部 0%。
+這張圖會隨著你**如何**探索而長出不同的樣子，也是專案名稱的由來。
+
 ## 概要
 
 3D procedural open-world exploration RPG 研究原型。  
