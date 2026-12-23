@@ -3,6 +3,15 @@
 import { bus } from '../core/bus.js';
 import { CONTRADICTIONS } from '../data/contradictions.js';
 
+const ABILITY_IDS = ['wind-sense', 'echo-vision', 'geopulse', 'ecology-hearing', 'time-residue', 'star-navigation', 'myth-sight'];
+
+/** A typed number, or `fallback` when nothing was typed; null when the text is not a finite number. */
+function num(text, fallback) {
+  if (text === undefined || text === '') return fallback ?? null;
+  const n = Number(text);
+  return Number.isFinite(n) ? n : null;
+}
+
 export class DebugConsole {
   constructor(game) {
     this.g = game;
@@ -58,13 +67,15 @@ export class DebugConsole {
             'hypo             列出推論狀態',
             'weights          顯示目前世界生成權重',
             'save / load / wipe       存檔操作',
-            'pos              顯示座標與 biome'
+            'pos              顯示座標與 biome',
+            'stats            顯示繪製量（draw calls、三角形、幾何、貼圖）'
           ].join('\n'));
           break;
         case 'seed': g.restart(args.join(' ') || String(Date.now())); this.log('已用新 seed 重生'); break;
         case 'regen': g.restart(g.world.seed); this.log('同 seed 重生（應與原世界一致）'); break;
         case 'destiny': {
-          const axis = args[0], n = Number(args[1] ?? 10);
+          const axis = args[0], n = num(args[1], 10);
+          if (n === null) { this.log('用法：destiny <軸> <數字>'); break; }
           if (axis in g.destiny.axes) {
             g.destiny.axes[axis] += n;
             bus.emit('destiny-changed', { axes: { ...g.destiny.axes }, deltas: { [axis]: n }, ecoStability: g.destiny.ecoStability });
@@ -72,13 +83,22 @@ export class DebugConsole {
           } else this.log('未知軸：' + axis);
           break;
         }
-        case 'eco': g.destiny.adjustEco(Number(args[0] ?? -1)); this.log('eco = ' + g.destiny.ecoStability); break;
+        case 'eco': {
+          const n = num(args[0], -1);
+          if (n === null) { this.log('用法：eco <數字>'); break; }
+          g.destiny.adjustEco(n); this.log('eco = ' + g.destiny.ecoStability);
+          break;
+        }
         case 'unlock':
+          if (!args[0]) { this.log('用法：unlock <id|all>，id：' + ABILITY_IDS.join(' ')); break; }
           if (args[0] === 'all') {
-            for (const a of ['wind-sense', 'echo-vision', 'geopulse', 'ecology-hearing', 'time-residue', 'star-navigation', 'myth-sight']) {
+            for (const a of ABILITY_IDS) {
               g.abilities.unlocked.add(a); g.abilities.active.add(a);
             }
             bus.emit('ability-unlocked', { ability: { name: '全部' } });
+          } else if (!ABILITY_IDS.includes(args[0])) {
+            this.log('未知能力：' + args[0] + '（可用：' + ABILITY_IDS.join(' ') + '）');
+            break;
           } else { g.abilities.unlocked.add(args[0]); g.abilities.active.add(args[0]); bus.emit('ability-unlocked', { ability: { name: args[0] } }); }
           this.log('done');
           break;
@@ -92,7 +112,9 @@ export class DebugConsole {
           this.log('reveal = ' + g.map.revealAll);
           break;
         case 'tp': {
-          g.player.pos.x = Number(args[0]); g.player.pos.z = Number(args[1]);
+          const x = num(args[0]), z = num(args[1]);
+          if (x === null || z === null) { this.log('用法：tp <x> <z>（兩個數字）'); break; }
+          g.player.pos.x = x; g.player.pos.z = z;
           g.player.pos.y = g.world.heightAt(g.player.pos.x, g.player.pos.z) + 2;
           this.log('tp 完成');
           break;
@@ -114,6 +136,14 @@ export class DebugConsole {
         case 'pos':
           this.log(`x=${g.player.pos.x.toFixed(1)} z=${g.player.pos.z.toFixed(1)} biome=${g.world.biomeAt(g.player.pos.x, g.player.pos.z)}`);
           break;
+        case 'stats': {
+          const r = g.renderer && g.renderer.renderer;
+          if (!r || !r.info) { this.log('沒有 renderer'); break; }
+          const { render, memory } = r.info;
+          this.log(`draw calls=${render.calls}（目標 ≤ 120） 三角形=${render.triangles}（目標 ≤ 250000） ` +
+            `幾何=${memory.geometries} 貼圖=${memory.textures} pixelRatio=${r.getPixelRatio ? r.getPixelRatio() : '?'}`);
+          break;
+        }
         default: this.log('未知指令，輸入 help');
       }
     } catch (err) { this.log('錯誤：' + err.message); }
