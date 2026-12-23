@@ -31,11 +31,18 @@ export class SaveSystem {
     } catch { return false; }
   }
 
+  /** 讀存檔；格式不對（壞掉、別的版本、缺 seed）就當作沒有存檔，免得開場就卡住 */
   static peek() {
     try {
       const raw = localStorage.getItem(KEY);
-      return raw ? JSON.parse(raw) : null;
+      const data = raw ? JSON.parse(raw) : null;
+      return SaveSystem.isUsable(data) ? data : null;
     } catch { return null; }
+  }
+
+  static isUsable(data) {
+    return !!data && typeof data === 'object' && !Array.isArray(data) && data.version === 1 &&
+      ((typeof data.seed === 'string' && data.seed !== '') || Number.isFinite(data.seed));
   }
 
   /** 在 world 重建後呼叫：把存檔狀態鋪回系統 */
@@ -63,11 +70,13 @@ export class SaveSystem {
       const n = g.world.npcs.find(x => x.id === id);
       if (n) n.helped = true;
     }
-    if (data.player) {
-      g.player.pos.x = data.player.x;
-      g.player.pos.y = data.player.y;
-      g.player.pos.z = data.player.z;
-      g.player.yaw = data.player.yaw ?? 0;
+    const p = data.player;
+    // 座標缺一個或不是數字就留在出生點，不要把玩家放到 NaN
+    if (p && [p.x, p.y, p.z].every(Number.isFinite)) {
+      g.player.pos.x = p.x;
+      g.player.pos.y = p.y;
+      g.player.pos.z = p.z;
+      g.player.yaw = Number.isFinite(p.yaw) ? p.yaw : 0;
     }
   }
 
