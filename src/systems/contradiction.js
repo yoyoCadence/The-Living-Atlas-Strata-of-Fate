@@ -43,6 +43,7 @@ export class ContradictionEngine {
 
   fire(c) {
     this.scheduled.delete(c.id);
+    if (this.fired.has(c.id)) return; // already forced (debug) before its timer ran
     this.fired.add(c.id);
     this.active.push({ id: c.id, name: c.name, longTerm: c.longTerm, responses: c.playerResponses, time: Date.now() });
     bus.emit('contradiction', { event: c });
@@ -62,11 +63,17 @@ export class ContradictionEngine {
 
   dispose() { for (const t of this.timers) clearTimeout(t); }
 
-  toJSON() { return { fired: [...this.fired], active: this.active, events: [...this.events] }; }
+  // 已排程、還沒浮現的矛盾也要存：稱號觸發的那種只在取得稱號當下判定一次，
+  // 若在延遲期間存檔再讀檔，沒存就永遠不會浮現。讀檔後重新排程（延遲從頭算）。
+  toJSON() { return { fired: [...this.fired], active: this.active, events: [...this.events], scheduled: [...this.scheduled] }; }
   load(s) {
     if (!s) return;
     this.fired = new Set(s.fired ?? []);
     this.active = s.active ?? [];
     this.events = new Set(s.events ?? []);
+    for (const id of s.scheduled ?? []) {
+      const c = CONTRADICTIONS.find(x => x.id === id);
+      if (c && !this.fired.has(c.id) && !this.scheduled.has(c.id)) this.schedule(c);
+    }
   }
 }

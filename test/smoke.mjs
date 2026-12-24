@@ -9,6 +9,7 @@ import { Destiny } from '../src/systems/destiny.js';
 import { Myth } from '../src/systems/myth.js';
 import { RumorSystem } from '../src/systems/rumor.js';
 import { ContradictionEngine } from '../src/systems/contradiction.js';
+import { CONTRADICTIONS } from '../src/data/contradictions.js';
 import { ScanningSystem } from '../src/systems/scanning.js';
 import { InferenceSystem } from '../src/systems/inference.js';
 import { AbilitySystem } from '../src/systems/abilities.js';
@@ -143,6 +144,17 @@ console.log('\n[3] 核心循環：線索 → 推論 → 世界回應 → 矛盾'
   ok(d2.axes.restorer === destiny.axes.restorer, '存檔還原命運軸');
   ok(s2.clues.length === scanning.clues.length, '存檔還原線索');
   ok(json.worldResponse.applied.includes('oasis-bloom'), '存檔記錄世界變化（重載後可重播）');
+
+  // 已排程、還沒浮現的矛盾隨存檔保存；讀檔後重新排程。強制觸發後計時器再到也不會重複浮現
+  const titleC = CONTRADICTIONS.find(c => c.trigger.titleEarned);
+  const c2 = new ContradictionEngine(memory);
+  c2.load({ fired: [], active: [], events: [], scheduled: [titleC.id, 'no-such-contradiction'] });
+  ok(c2.scheduled.has(titleC.id) && c2.scheduled.size === 1, '讀檔後重新排程稱號觸發的矛盾');
+  ok(c2.toJSON().scheduled.includes(titleC.id), '存檔包含已排程的矛盾');
+  c2.force(titleC.id);
+  c2.fire(titleC);
+  ok(c2.active.filter(a => a.id === titleC.id).length === 1, '強制觸發後計時器到期不會重複浮現');
+  c2.dispose();
 
   contradiction.dispose();
 }
