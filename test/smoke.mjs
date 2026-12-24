@@ -78,6 +78,9 @@ console.log('\n[3] 核心循環：線索 → 推論 → 世界回應 → 矛盾'
 
   inference.accept(hypo.id);
   ok(hypo.status === 'accepted', '推論可被接受');
+  const acceptedCount = memory.data.hypothesesAccepted.filter(x => x === hypo.id).length;
+  inference.accept(hypo.id);
+  ok(memory.data.hypothesesAccepted.filter(x => x === hypo.id).length === acceptedCount, '重複接受同一推論不會重複記錄');
   inference.complete(hypo.id);
   ok(hypo.status === 'completed', '推論可被完成');
   ok(world.dryBasin.restored, '世界回應：乾谷綠洲生成');
