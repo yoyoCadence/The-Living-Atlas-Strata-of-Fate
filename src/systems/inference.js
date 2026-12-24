@@ -53,7 +53,8 @@ export class InferenceSystem {
 
   accept(id) {
     const h = this.hypotheses.find(x => x.id === id);
-    if (h && h.status !== 'completed') {
+    // Only a new hypothesis can be accepted; repeat calls must not double-count.
+    if (h && h.status === 'new') {
       h.status = 'accepted';
       this.memory.data.hypothesesAccepted.push(id);
       bus.emit('action', { id: 'accept-hypothesis', hypoId: id });
